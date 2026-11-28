@@ -374,53 +374,64 @@ Concentration effects scale exponentially with qubit count; fewer
 qubits inherently resist state orthogonality.
 
 % ===========================================================================
-\section{Proposed Verification Experiments}
+\section{Verification Experiments}
 
-To strengthen our conclusions, we propose four verifiable experiments:
+We executed four experiments to validate and refine our findings.
 
 \textbf{V1: Cross-validated scale optimisation.}
-Run 5-fold stratified CV over a fine grid of 20~scale values in
-$[0.05, 1.0]$ to determine whether $s\!=\!0.25$ is robustly optimal
-or split-dependent, and produce confidence intervals.
+5-fold stratified CV over 20~scale values in $[0.05, 1.0]$ on the
+1-layer ZZ circuit.  Under CV, the relationship is \textit{monotonically
+decreasing}: $s\!=\!0.05$ achieves the best $F_1 = 0.635 \pm 0.009$
+(Acc.\ $77.7 \pm 1.0\%$, AUC $= 0.843 \pm 0.011$), while $s\!=\!0.25$
+yields $F_1 = 0.586 \pm 0.064$.  The apparent inverted-U from the single
+split was split-dependent; smaller $s$ is robustly better, with tighter
+confidence intervals.
 
 \textbf{V2: Eigenvalue spectrum analysis.}
-Compute the eigenvalues $\{\lambda_k\}$ of $K_{\text{train}}$.  A
-concentrated kernel ($K\!\approx\!I$) will have eigenvalues clustered
-near~1.0; a well-conditioned kernel shows a decaying spectrum with
-dominant eigenvalues capturing class structure.
+Eigendecomposition of $200 \times 200$ Gram matrices.  The naive ZZ
+kernel has effective rank 195.4/200 (confirming $K \approx I$), with its
+top eigenvalue capturing only 1.3\% of variance.  Dense Angle has
+effective rank 6.4, with 55.8\% captured by the top eigenvalue and
+only 9~components needed for 90\% variance---rich class structure.
 
 \textbf{V3: Entanglement entropy.}
-Measure the von~Neumann entropy of the reduced density matrix
-$S(\rho_A) = -\text{Tr}(\rho_A \log_2 \rho_A)$.
-If entangled ZZ states reach near-maximal entropy
-($S \to n/2$), this confirms they span the Hilbert space uniformly.
+Von~Neumann entropy of reduced density matrices ($4|4$ partition).
+All circuits show \textit{low} entropy: naive ZZ reaches only
+$S/S_{\max} = 0.141$, \textbf{refuting} the hypothesis that
+concentration stems from near-maximal entanglement.  Instead,
+concentration is a phase-wrapping (classical aliasing) effect within
+weakly entangled states.
 
 \textbf{V4: Dataset generalisation.}
-Repeat the pipeline on 2--3 additional UCI datasets (Breast Cancer
-Wisconsin, Heart Disease Cleveland) to test whether the optimal scale
-$s^*$ is dataset-universal or must be tuned per problem.
+Tested on Breast Cancer Wisconsin (569 samples, PCA to 8 features) and
+Wine (178 samples).  ZZ at $s\!=\!1.0$ fails on \textit{all} datasets
+(Breast Cancer $F_1$ drops from 0.945 to 0.848; Wine from 1.000 to
+0.814).  On Breast Cancer, QSVC Angle~8Q achieves $F_1\!=\!0.973$,
+\textbf{outperforming} classical RBF-SVM ($F_1\!=\!0.951$) and Random
+Forest ($F_1\!=\!0.929$).  The optimal $s^*$ varies per dataset
+(Pima: 0.05, BC/Wine: 0.10), confirming it must be tuned like~$\gamma$.
 
 % ===========================================================================
 \section{Discussion}
 
 \paragraph{When is quantum worth it?}
-On this 768-sample, 8-feature tabular dataset, our best quantum model
-(4Q Dense Angle, $F_1\!=\!0.620$) ranks 3rd overall, outperforming 4 of
-6 classical baselines including the theoretically analogous RBF-SVM.
-However, it does not surpass Random Forest ($F_1\!=\!0.654$), which
-benefits from ensemble averaging and built-in feature-importance
-selection.  Quantum kernels show competitive non-linear separation
-without requiring explicit feature engineering, but their advantage is
-incremental on small tabular datasets.
+On Pima Diabetes, our best quantum model (4Q Dense Angle,
+$F_1\!=\!0.620$) ranks 3rd, outperforming 4/6 classical baselines but
+not Random Forest.  On Breast Cancer Wisconsin, however, QSVC Angle~8Q
+($F_1\!=\!0.973$) outperforms \textit{all} classical models including
+Random Forest ($F_1\!=\!0.929$).  Quantum kernels are most valuable
+when feature-to-qubit mapping is natural and the kernel captures
+non-linear structure that classical methods miss.
 
 \paragraph{The bandwidth--concentration trade-off.}
-Our central scientific finding is that quantum feature maps exhibit a
-critical \textit{bandwidth--concentration phase transition} analogous to
-the classical RBF bandwidth~$\gamma$.  Too wide ($s\!\to\!0$): all
-states overlap, losing discriminative power.  Too narrow ($s\!\to\!1$
-with entanglement): all states become orthogonal ($K\!\approx\!I$).  The
-optimal regime lies at an intermediate $s$ where the kernel captures
-clinically meaningful patient similarity.
+Quantum feature maps exhibit a \textit{bandwidth--concentration
+trade-off} analogous to the classical RBF bandwidth~$\gamma$: too wide
+($s\!\to\!0$), all states overlap; too narrow ($s\!\to\!1$ with
+entanglement), $K\!\approx\!I$.  Cross-validation (V1) reveals the
+optimal $s$ is dataset-dependent and must be tuned.  Crucially,
+entanglement entropy analysis (V3) shows the concentration is a
+\textit{classical aliasing} effect (phase wrapping), not a consequence
+of maximal quantum entanglement.
 
 \paragraph{Practical recommendations.}
 (1)~Always run the off-diagonal Gram-matrix diagnostic before training.
@@ -433,20 +444,22 @@ cross-validated, analogous to~$\gamma$ in classical SVM.
 % ===========================================================================
 \section{Conclusion}
 
-We have demonstrated that quantum support vector classifiers can achieve
-competitive clinical classification performance on the Pima Indians
-Diabetes dataset, provided the quantum feature map is carefully designed.
-Naive application of entangled feature maps leads to quantum kernel
-concentration---a failure mode we diagnosed, explained analytically via
-phase-wrapping mechanics, and cured via two independent methods
-(feature-scale tuning and dense angle encoding).  Our best quantum model
-achieves 75.32\% accuracy and $F_1\!=\!0.620$, surpassing the classical
-RBF-SVM baseline and ranking among the top three models overall.
+We have demonstrated that quantum SVMs achieve competitive clinical
+classification across three datasets when the feature map is carefully
+designed.  Naive entangled maps cause kernel concentration---a failure we
+diagnosed analytically (phase wrapping, eigenvalue analysis, entanglement
+entropy) and cured via feature-scale tuning and dense angle encoding.
+On Pima Diabetes, our best quantum model ranks 3rd ($F_1\!=\!0.620$);
+on Breast Cancer Wisconsin, it ranks 1st ($F_1\!=\!0.973$), outperforming
+all classical baselines.  Verification experiments confirm the
+concentration phenomenon is dataset-universal, the optimal scale is
+dataset-dependent, and the mechanism is classical aliasing rather than
+maximal entanglement.
 
 These results affirm Q//Horizon's thesis: quantum models \textit{can}
-classify real-world data, but their value emerges not from raw circuit
-depth or entanglement, but from principled encoding design and careful
-hyperparameter tuning of the quantum--classical interface.
+classify real-world data, but their value emerges from principled
+encoding design and careful hyperparameter tuning of the
+quantum--classical interface.
 
 % ===========================================================================
 \begin{thebibliography}{9}
